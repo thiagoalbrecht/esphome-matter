@@ -3,7 +3,8 @@ import asyncio
 import esphome.codegen as cg
 import esphome.config_validation as cv
 import pytest
-from esphome.core import CORE
+from esphome.components import cover
+from esphome.core import CORE, ID
 
 from components.matter.data_model.device_types import DEVICE_TYPES_BY_CONF_KEY
 from components.matter.endpoints import ENDPOINT_SCHEMA, Endpoint
@@ -99,3 +100,47 @@ def test_lift_only_class_rejects_tilt(features) -> None:
 def test_unknown_device_class_is_rejected() -> None:
     with pytest.raises(cv.Invalid):
         ENDPOINT_SCHEMA({"window_covering": {"device_class": "invalid"}})
+
+
+@pytest.mark.parametrize("position_aware", [False, True])
+def test_window_covering_registers_cover_mapping(position_aware) -> None:
+    cover_id = ID("awning_cover", type=cover.Cover, is_declaration=True)
+    cg.Pvariable(cover_id, cg.RawExpression("nullptr"))
+    features = ["lift", "position_aware_lift"] if position_aware else ["lift"]
+    config = ENDPOINT_SCHEMA(
+        {
+            "window_covering": {
+                "device_class": "awning",
+                "cover_id": "awning_cover",
+                "with_features": features,
+            }
+        }
+    )
+    endpoint = Endpoint(1, config)
+    endpoint.resolve()
+
+    asyncio.run(endpoint.register(cg.MockObj("matter", "->")))
+
+    assert "matter->register_cover(awning_cover, 1);" in CORE.cpp_main_section
+    assert (
+        "window_covering::feature::position_aware_lift::add" in CORE.cpp_main_section
+    ) == position_aware
+
+
+def test_cover_mapping_defaults_to_lift() -> None:
+    config = ENDPOINT_SCHEMA({"window_covering": {"cover_id": "awning_cover"}})
+
+    assert config["window_covering"]["with_features"] == ["lift"]
+
+
+@pytest.mark.parametrize("feature", ["tilt", "position_aware_tilt"])
+def test_cover_mapping_rejects_unsupported_tilt(feature) -> None:
+    with pytest.raises(cv.Invalid, match="supports lift covers only"):
+        ENDPOINT_SCHEMA(
+            {
+                "window_covering": {
+                    "cover_id": "awning_cover",
+                    "with_features": ["lift", feature],
+                }
+            }
+        )

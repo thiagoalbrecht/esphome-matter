@@ -68,6 +68,46 @@ separate implementation. Position-aware features are enabled through
 `with_features`. Controllers may cache the type attributes at commissioning, so
 changing a device class can require commissioning again.
 
+## Mapping an ESPHome cover
+
+Set `cover_id` to connect a lift covering to an ESPHome cover entity. Matter
+commands are applied to that entity on the ESPHome main loop. Published cover
+state updates are reported back to Matter on the Matter task.
+
+```yaml
+cover:
+  - platform: template
+    id: awning
+    name: Awning
+    device_class: awning
+    has_position: true
+    optimistic: true
+    stop_action:
+      - cover.template.publish:
+          id: awning
+          current_operation: IDLE
+
+matter:
+  endpoints:
+    1:
+      window_covering:
+        device_class: awning
+        cover_id: awning
+        with_features:
+          - lift
+          - position_aware_lift
+```
+
+For open/close/stop control without percentage reporting, configure the ESPHome
+cover with `has_position: false` and select only `lift` in the Matter endpoint.
+That mapping reports operational status. For a position-aware endpoint, the
+ESPHome cover must support position. The mapping converts ESPHome's 100% open
+convention to Matter's 0% open convention and reports the current position. When
+the cover becomes idle, the target position is synchronized with its final state.
+
+Mapped covers currently support lift control. Configure tilt through a generic
+endpoint with separate application logic.
+
 # Switches
 
 For a complete overview of supported actions, see the documentation on [actions](actions.md).

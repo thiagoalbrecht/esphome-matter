@@ -5,10 +5,10 @@ from pathlib import Path
 
 import esphome.config_validation as cv
 from esphome import automation
-from esphome.components import light
+from esphome.components import cover, light
 from esphome.const import CONF_DEVICE_CLASS, CONF_LIGHT_ID
 
-from ..const import CONF_MAX_LEVEL, CONF_MIN_LEVEL, CONF_WITH_FEATURES
+from ..const import CONF_COVER_ID, CONF_MAX_LEVEL, CONF_MIN_LEVEL, CONF_WITH_FEATURES
 from ..util import maybe_empty
 from .attributes import SENSOR_ATTRIBUTES, SensorAttribute
 from .clusters import CLUSTERS_BY_ID, Cluster, Feature
@@ -30,6 +30,12 @@ WINDOW_COVERING_DEVICE_CLASSES = {
 
 
 def _validate_window_covering_class(config):
+    features = config[CONF_WITH_FEATURES]
+    if CONF_COVER_ID in config:
+        if "tilt" in features or "position_aware_tilt" in features:
+            raise cv.Invalid("cover_id currently supports lift covers only")
+        if "lift" not in features:
+            config[CONF_WITH_FEATURES] = [*features, "lift"]
     device_class = config.get(CONF_DEVICE_CLASS)
     if device_class is None:
         return config
@@ -187,6 +193,7 @@ class DeviceType:
             schema[cv.Optional(CONF_LIGHT_ID)] = cv.use_id(light.LightState)
 
         if self.name == "window_covering":
+            schema[cv.Optional(CONF_COVER_ID)] = cv.use_id(cover.Cover)
             schema[cv.Optional(CONF_DEVICE_CLASS)] = cv.one_of(
                 *WINDOW_COVERING_DEVICE_CLASSES, lower=True
             )

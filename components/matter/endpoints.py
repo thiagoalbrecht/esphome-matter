@@ -376,6 +376,10 @@ class Endpoint:
             self._light_variables[device_type.name] = light_
             cg.add(var.register_light(light_, self._endpoint_id))
 
+        if device_type.name == "window_covering" and CONF_COVER_ID in device_config:
+            cover = await cg.get_variable(device_config[CONF_COVER_ID])
+            cg.add(var.register_cover(cover, self._endpoint_id))
+
         # Register extra features
         for enabled_feature in device_config.get(CONF_WITH_FEATURES, ()):
             for cluster in device_type.server_clusters:
