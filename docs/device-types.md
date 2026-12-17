@@ -31,6 +31,43 @@ matter:
           - color_loop # Color loop is supported.
 ```
 
+# Window coverings
+
+The `window_covering` device type supports a `device_class` option that configures
+the Matter `Type` and `EndProductType` attributes during endpoint creation.
+
+```yaml
+matter:
+  endpoints:
+    1:
+      window_covering:
+        device_class: awning
+        with_features:
+          - lift
+```
+
+| Device class | Matter Type | Matter EndProductType | Default features |
+| --- | --- | --- | --- |
+| `blind` | TiltBlindLiftAndTilt | InteriorBlind | `lift`, `tilt` |
+| `curtain` | Drapery | CentralCurtain | `lift` |
+| `shade` | RollerShade | RollerShade | `lift` |
+| `shutter` | Shutter | RollerShutter | `lift` |
+| `awning` | Awning | AwningTerracePatio | `lift` |
+| `garage` | RollerShade | Unknown | `lift` |
+
+For `blind`, selecting only `tilt` uses TiltBlindTiltOnly and TiltOnlyInteriorBlind.
+Selecting only `lift` uses RollerShade and Unknown to match its advertised axes.
+The other class presets support lift only. A generic `window_covering` with an
+explicit `with_features` list supports other feature combinations.
+
+Garage uses a generic covering because the WindowCovering enums have no garage
+subtype. Controller support for this representation varies.
+
+These presets describe the device. Motor control and position feedback require
+separate implementation. Position-aware features are enabled through
+`with_features`. Controllers may cache the type attributes at commissioning, so
+changing a device class can require commissioning again.
+
 # Switches
 
 For a complete overview of supported actions, see the documentation on [actions](actions.md).

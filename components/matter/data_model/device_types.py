@@ -6,7 +6,7 @@ from pathlib import Path
 import esphome.config_validation as cv
 from esphome import automation
 from esphome.components import light
-from esphome.const import CONF_LIGHT_ID
+from esphome.const import CONF_DEVICE_CLASS, CONF_LIGHT_ID
 
 from ..const import CONF_MAX_LEVEL, CONF_MIN_LEVEL, CONF_WITH_FEATURES
 from ..util import maybe_empty
@@ -16,6 +16,45 @@ from .conformance import Conformance
 from .units import percentage
 
 _LOGGER = logging.getLogger(__name__)
+
+# Matter WindowCovering Type and EndProductType enum members.
+WINDOW_COVERING_DEVICE_CLASSES = {
+    "blind": ("kTiltBlindLiftAndTilt", "kInteriorBlind"),
+    "curtain": ("kDrapery", "kCentralCurtain"),
+    "shade": ("kRollerShade", "kRollerShade"),
+    "shutter": ("kShutter", "kRollerShutter"),
+    "awning": ("kAwning", "kAwningTerracePatio"),
+    # WindowCovering has no garage-door subtype. Use a generic lift covering.
+    "garage": ("kRollerShade", "kUnknown"),
+}
+
+
+def _validate_window_covering_class(config):
+    device_class = config.get(CONF_DEVICE_CLASS)
+    if device_class is None:
+        return config
+
+    axes = set(config[CONF_WITH_FEATURES]) & {"lift", "tilt"}
+    if not axes:
+        defaults = ["lift", "tilt"] if device_class == "blind" else ["lift"]
+        config[CONF_WITH_FEATURES] = [*config[CONF_WITH_FEATURES], *defaults]
+    elif device_class != "blind" and axes != {"lift"}:
+        raise cv.Invalid(
+            f"device_class '{device_class}' requires lift without tilt. "
+            "Use a generic window_covering without device_class for other types."
+        )
+    return config
+
+
+def window_covering_type(config):
+    device_class = config[CONF_DEVICE_CLASS]
+    if device_class == "blind":
+        features = config[CONF_WITH_FEATURES]
+        if "tilt" not in features:
+            return "kRollerShade", "kUnknown"
+        if "lift" not in features:
+            return "kTiltBlindTiltOnly", "kTiltOnlyInteriorBlind"
+    return WINDOW_COVERING_DEVICE_CLASSES[device_class]
 
 
 def _parse_cluster_include(cluster_id: int, data: dict) -> Cluster:
@@ -147,6 +186,11 @@ class DeviceType:
         if self.name.endswith("light"):
             schema[cv.Optional(CONF_LIGHT_ID)] = cv.use_id(light.LightState)
 
+        if self.name == "window_covering":
+            schema[cv.Optional(CONF_DEVICE_CLASS)] = cv.one_of(
+                *WINDOW_COVERING_DEVICE_CLASSES, lower=True
+            )
+
         if self.name.endswith("light") and any(
             cluster.conf_key == "level_control" and cluster.required
             for cluster in self.server_clusters
@@ -168,6 +212,8 @@ class DeviceType:
 
     def schema(self):
         # TODO: only maybe_empty if there are no clusters or features for which a mandatory choice must be made.
+        if self.name == "window_covering":
+            return cv.All(maybe_empty(self._schema()), _validate_window_covering_class)
         return maybe_empty(self._schema())
 
 

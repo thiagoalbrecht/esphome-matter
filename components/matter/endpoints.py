@@ -10,7 +10,13 @@ from esphome.components.binary_sensor import BinarySensor
 from esphome.components.esp32 import add_idf_sdkconfig_option
 from esphome.components.sensor import Sensor
 from esphome.config import Config
-from esphome.const import CONF_ID, CONF_LIGHT_ID, CONF_RESTORE_MODE, CONF_TRIGGER_ID
+from esphome.const import (
+    CONF_DEVICE_CLASS,
+    CONF_ID,
+    CONF_LIGHT_ID,
+    CONF_RESTORE_MODE,
+    CONF_TRIGGER_ID,
+)
 from esphome.core import CORE, ID
 from esphome.types import ConfigType
 
@@ -28,6 +34,7 @@ from .data_model.device_types import (
     DEVICE_TYPES_BY_CONF_KEY,
     DEVICE_TYPES_BY_ID,
     DeviceType,
+    window_covering_type,
 )
 from .data_model.events import Event
 from .types import MatterAttributeTrigger, MatterEndpointRef
@@ -378,11 +385,22 @@ class Endpoint:
 
     def _make_device_type_lines(self, device_type: DeviceType, index: int):
         config_var = f"device_config_{index}"
-        lines = [
-            f"esp_matter::endpoint::{device_type.namespace}::config_t {config_var}{{}};"
-        ]
-
         device_config = self._config[device_type.conf_key]
+        if device_type.name == "window_covering" and CONF_DEVICE_CLASS in device_config:
+            covering_type, end_product_type = window_covering_type(device_config)
+            namespace = "chip::app::Clusters::WindowCovering"
+            self.global_includes.add("#include <clusters/WindowCovering/Enums.h>")
+            lines = [
+                f"esp_matter::endpoint::window_covering::config_t {config_var}"
+                f"{{static_cast<uint8_t>({namespace}::EndProductType::{end_product_type})}};",
+                f"{config_var}.window_covering.type = "
+                f"static_cast<uint8_t>({namespace}::Type::{covering_type});",
+            ]
+        else:
+            lines = [
+                f"esp_matter::endpoint::{device_type.namespace}::config_t {config_var}{{}};"
+            ]
+
         if min_level := device_config.get(CONF_MIN_LEVEL):
             lines.append(f"{config_var}.level_control.min_level = {min_level};")
         if max_level := device_config.get(CONF_MAX_LEVEL):
