@@ -241,7 +241,9 @@ def _rule_alternatives(rule: Any) -> list[Requirement]:
         return alternatives
     if rule_type == "disallowed":
         return []
-    if rule_type in ("deprecated", "provisional"):
+    if rule_type in ("deprecated", "provisional", "described"):
+        # Described rules carry no machine-readable feature constraints.
+        # Device-type refinements are still combined by Conformance.alternatives.
         return [Requirement()]
     raise ConformanceError(f"Unsupported conformance rule type: {rule_type}")
 

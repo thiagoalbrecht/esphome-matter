@@ -634,6 +634,11 @@ async def register_endpoints(var, config: ConfigType):
             "CONFIG_SUPPORT_LEVEL_CONTROL_CLUSTER",
             "CONFIG_SUPPORT_COLOR_CONTROL_CLUSTER",
             "CONFIG_SUPPORT_SCENES_CLUSTER",
+            # esp_matter compiles both closure integrations unconditionally.
+            # Their callbacks reference these implementations even on nodes
+            # without a closure server (including closure_controller nodes).
+            "CONFIG_SUPPORT_CLOSURE_CONTROL_CLUSTER",
+            "CONFIG_SUPPORT_CLOSURE_DIMENSION_CLUSTER",
         }
     )
 

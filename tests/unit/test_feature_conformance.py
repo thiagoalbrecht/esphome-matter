@@ -1,12 +1,37 @@
 import asyncio
 
 import esphome.codegen as cg
+import pytest
 from esphome.core import CORE
 
 from components.matter.const import CONF_CLUSTERS, CONF_WITH_FEATURES
 from components.matter.data_model.clusters import CLUSTERS_BY_CONF_KEY
 from components.matter.data_model.conformance import resolve_feature_requirements
 from components.matter.endpoints import Endpoint
+
+
+@pytest.mark.parametrize(
+    ("device_type", "features"),
+    [
+        ("closure", ["positioning"]),
+        ("closure_panel", ["positioning", "translation"]),
+    ],
+)
+def test_closure_required_tag_list(device_type, features) -> None:
+    endpoint = Endpoint(
+        4,
+        {
+            CONF_CLUSTERS: {},
+            device_type: {CONF_WITH_FEATURES: features},
+        },
+    )
+
+    endpoint.resolve()
+
+    descriptor = CLUSTERS_BY_CONF_KEY["descriptor"]
+    assert "TAGLIST" in endpoint._cluster_state(descriptor)[1]
+    asyncio.run(endpoint.register(cg.MockObj("matter", "->")))
+    assert f"esp_matter::endpoint::{device_type}::add" in CORE.cpp_main_section
 
 
 def test_events_enable_features() -> None:
